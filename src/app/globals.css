@@ -1,0 +1,103 @@
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+@layer base {
+  :root {
+    --ivory: #faf8f3;
+    --champagne: #f5eed8;
+    --gold-soft: #c9a96e;
+    --gold-light: #e8d5a3;
+    --gold-dark: #a07840;
+    --cream: #f0ebe0;
+    --pearl: #e8e2d8;
+  }
+  html { scroll-behavior: smooth; }
+  body { background-color: var(--ivory); }
+}
+
+@layer components {
+  .btn-primary {
+    background-color: #c9a96e;
+    color: white;
+    font-weight: 500;
+    letter-spacing: 0.1em;
+    text-transform: uppercase;
+    font-size: 0.75rem;
+    padding: 0.75rem 2rem;
+    transition: all 0.3s;
+    display: inline-block;
+  }
+  .btn-primary:hover { background-color: #a07840; }
+
+  .btn-secondary {
+    border: 1px solid #c9a96e;
+    color: #c9a96e;
+    font-weight: 500;
+    letter-spacing: 0.1em;
+    text-transform: uppercase;
+    font-size: 0.75rem;
+    padding: 0.75rem 2rem;
+    transition: all 0.3s;
+    display: inline-block;
+  }
+  .btn-secondary:hover { background-color: #c9a96e; color: white; }
+
+  .heading-serif {
+    font-family: var(--font-cormorant);
+    font-weight: 300;
+    letter-spacing: 0.05em;
+  }
+
+  .gold-divider {
+    width: 4rem;
+    height: 1px;
+    background-color: #c9a96e;
+    margin: 1.5rem auto;
+  }
+
+  .product-card {
+    background-color: white;
+    border: 1px solid #e8e2d8;
+    transition: all 0.3s;
+  }
+  .product-card:hover { border-color: #c9a96e; }
+
+  .input-field {
+    border: 1px solid #d4c9b4;
+    background-color: white;
+    padding: 0.75rem 1rem;
+    color: #44403c;
+    font-size: 0.875rem;
+    width: 100%;
+    outline: none;
+    transition: all 0.2s;
+  }
+  .input-field:focus { border-color: #c9a96e; box-shadow: 0 0 0 1px #c9a96e; }
+  .input-field::placeholder { color: #a8a29e; }
+
+  .section-padding { padding: 4rem 1rem; }
+
+  .container-luxury {
+    max-width: 80rem;
+    margin: 0 auto;
+    padding: 0 1.5rem;
+  }
+}
+
+@layer utilities {
+  .font-cormorant { font-family: var(--font-cormorant); }
+  .font-jost { font-family: var(--font-jost); }
+  .bg-ivory { background-color: var(--ivory); }
+  .bg-champagne { background-color: var(--champagne); }
+  .bg-cream { background-color: var(--cream); }
+  .bg-pearl { background-color: var(--pearl); }
+  .text-gold { color: var(--gold-soft); }
+  .text-gold-dark { color: var(--gold-dark); }
+  .border-gold { border-color: var(--gold-soft); }
+  .border-pearl { border-color: var(--pearl); }
+}
+
+.img-zoom-container { overflow: hidden; }
+.img-zoom-container img { transition: transform 0.6s ease; }
+.img-zoom-container:hover img { transform: scale(1.05); }
