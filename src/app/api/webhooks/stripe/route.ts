@@ -1,9 +1,7 @@
 // src/app/api/webhooks/stripe/route.ts
-// Handles Stripe webhooks to create orders in the database after successful payment
 import { NextRequest, NextResponse } from "next/server";
 import { stripe } from "@/lib/stripe";
 import { prisma } from "@/lib/prisma";
-import Stripe from "stripe";
 
 export async function POST(req: NextRequest) {
   const body = await req.text();
@@ -13,7 +11,7 @@ export async function POST(req: NextRequest) {
     return NextResponse.json({ error: "No signature" }, { status: 400 });
   }
 
-  let event: Stripe.Event;
+  let event;
 
   try {
     event = stripe.webhooks.constructEvent(
@@ -22,81 +20,83 @@ export async function POST(req: NextRequest) {
       process.env.STRIPE_WEBHOOK_SECRET!
     );
   } catch (err) {
-    console.error("Webhook signature verification failed:", err);
     return NextResponse.json({ error: "Invalid signature" }, { status: 400 });
   }
 
-  // Handle checkout.session.completed event
   if (event.type === "checkout.session.completed") {
-    const session = event.data.object as Stripe.CheckoutSession;
+    const session = event.data.object as {
+      id: string;
+      payment_intent: string | null;
+      amount_total: number | null;
+      currency: string | null;
+      metadata: { items?: string } | null;
+      shipping_details: {
+        address?: {
+          line1?: string | null;
+          line2?: string | null;
+          city?: string | null;
+          postal_code?: string | null;
+          country?: string | null;
+        } | null;
+      } | null;
+      customer_details: {
+        name?: string | null;
+        email?: string | null;
+        phone?: string | null;
+      } | null;
+    };
 
     try {
-      await handleSuccessfulPayment(session);
+      const existing = await prisma.order.findUnique({
+        where: { stripeSessionId: session.id },
+      });
+      if (existing) return NextResponse.json({ received: true });
+
+      const itemsMeta = session.metadata?.items;
+      if (!itemsMeta) throw new Error("No items metadata");
+
+      const items: { productId: string; quantity: number }[] = JSON.parse(itemsMeta);
+
+      const products = await prisma.product.findMany({
+        where: { id: { in: items.map((i) => i.productId) } },
+      });
+
+      const totalAmount = session.amount_total ? session.amount_total / 100 : 0;
+      const shipping = session.shipping_details;
+      const customer = session.customer_details;
+
+      await prisma.order.create({
+        data: {
+          stripeSessionId: session.id,
+          stripePaymentId: session.payment_intent ?? null,
+          status: "PAID",
+          totalAmount,
+          currency: session.currency?.toUpperCase() ?? "EUR",
+          customerName: customer?.name ?? "Neznan kupec",
+          customerEmail: customer?.email ?? "",
+          customerPhone: customer?.phone ?? null,
+          addressLine1: shipping?.address?.line1 ?? "",
+          addressLine2: shipping?.address?.line2 ?? null,
+          city: shipping?.address?.city ?? "",
+          postalCode: shipping?.address?.postal_code ?? "",
+          country: shipping?.address?.country ?? "",
+          items: {
+            create: items.map((item) => {
+              const product = products.find((p) => p.id === item.productId);
+              return {
+                productId: item.productId,
+                quantity: item.quantity,
+                price: product?.price ?? 0,
+              };
+            }),
+          },
+        },
+      });
     } catch (err) {
-      console.error("Error processing order:", err);
-      return NextResponse.json(
-        { error: "Order processing failed" },
-        { status: 500 }
-      );
+      console.error("Order processing error:", err);
+      return NextResponse.json({ error: "Order processing failed" }, { status: 500 });
     }
   }
 
   return NextResponse.json({ received: true });
-}
-
-async function handleSuccessfulPayment(session: Stripe.CheckoutSession) {
-  // Check if order already exists (idempotency)
-  const existing = await prisma.order.findUnique({
-    where: { stripeSessionId: session.id },
-  });
-  if (existing) return;
-
-  // Parse items from session metadata
-  const itemsMeta = session.metadata?.items;
-  if (!itemsMeta) throw new Error("No items metadata");
-
-  const items: { productId: string; quantity: number }[] = JSON.parse(itemsMeta);
-
-  // Get products from DB
-  const products = await prisma.product.findMany({
-    where: { id: { in: items.map((i) => i.productId) } },
-  });
-
-  // Calculate total from DB prices
-  const totalAmount =
-    session.amount_total ? session.amount_total / 100 : 0;
-
-  // Get shipping address
-  const shipping = session.shipping_details;
-  const customer = session.customer_details;
-
-  await prisma.order.create({
-    data: {
-      stripeSessionId: session.id,
-      stripePaymentId: session.payment_intent as string,
-      status: "PAID",
-      totalAmount,
-      currency: session.currency?.toUpperCase() || "EUR",
-      customerName: customer?.name || "Neznan kupec",
-      customerEmail: customer?.email || "",
-      customerPhone: customer?.phone || null,
-      addressLine1: shipping?.address?.line1 || "",
-      addressLine2: shipping?.address?.line2 || null,
-      city: shipping?.address?.city || "",
-      postalCode: shipping?.address?.postal_code || "",
-      country: shipping?.address?.country || "",
-      items: {
-        create: items.map((item) => {
-          const product = products.find((p) => p.id === item.productId)!;
-          return {
-            productId: item.productId,
-            quantity: item.quantity,
-            price: product?.price || 0,
-          };
-        }),
-      },
-    },
-  });
-
-  console.log(`✅ Order created for session ${session.id}`);
 }
